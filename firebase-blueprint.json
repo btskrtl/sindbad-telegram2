@@ -1,0 +1,232 @@
+{
+  "entities": {
+    "TelegramSettings": {
+      "title": "TelegramSettings",
+      "description": "Telegram BotFather token and target channel/chat configuration for an agency user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "botToken": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "channelId": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "botUsername": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "channelTitle": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "lastTestedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "botToken",
+        "channelId",
+        "botUsername",
+        "channelTitle",
+        "lastTestedAt",
+        "updatedAt"
+      ]
+    },
+    "AgencyProfile": {
+      "title": "AgencyProfile",
+      "description": "Travel agency identity, service catalog, AI tone, and WhatsApp/Telegram contact footer details.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "agencyName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "services": {
+          "type": "array",
+          "description": "List of up to 15 agency services."
+        },
+        "targetAudience": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "tone": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "whatsapp": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "telegramHandle": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "instagramHandle": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "tiktokHandle": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "bookingUrl": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "appendFooter": {
+          "type": "boolean"
+        },
+        "defaultLanguage": {
+          "type": "string",
+          "enum": ["en", "tr", "ar", "ru"],
+          "maxLength": 10
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "agencyName",
+        "description",
+        "services",
+        "targetAudience",
+        "tone",
+        "whatsapp",
+        "telegramHandle",
+        "instagramHandle",
+        "tiktokHandle",
+        "bookingUrl",
+        "appendFooter",
+        "defaultLanguage",
+        "updatedAt"
+      ]
+    },
+    "ChannelPost": {
+      "title": "ChannelPost",
+      "description": "Scheduled, sent, failed, or draft Telegram channel post with media metadata and delivery logs.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "caption": {
+          "type": "string",
+          "maxLength": 4096
+        },
+        "mediaSource": {
+          "type": "string",
+          "enum": ["none", "local", "drive", "showcase"],
+          "maxLength": 20
+        },
+        "mediaType": {
+          "type": "string",
+          "enum": ["none", "photo", "video"],
+          "maxLength": 20
+        },
+        "mediaName": {
+          "type": "string",
+          "maxLength": 260
+        },
+        "mediaUrl": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "driveFileId": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "scheduled", "sent", "failed"],
+          "maxLength": 20
+        },
+        "scheduledFor": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "sentAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "telegramMessageId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "errorMessage": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "campaignTag": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "caption",
+        "mediaSource",
+        "mediaType",
+        "mediaName",
+        "mediaUrl",
+        "driveFileId",
+        "status",
+        "scheduledFor",
+        "sentAt",
+        "telegramMessageId",
+        "errorMessage",
+        "campaignTag",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/settings/telegram": {
+      "schema": { "$ref": "#/entities/TelegramSettings" },
+      "description": "Stores the user's Telegram bot token and target channel configuration."
+    },
+    "/users/{userId}/settings/agency": {
+      "schema": { "$ref": "#/entities/AgencyProfile" },
+      "description": "Stores the user's travel agency identity and contact footer configuration."
+    },
+    "/users/{userId}/posts/{postId}": {
+      "schema": { "$ref": "#/entities/ChannelPost" },
+      "description": "Stores scheduled, sent, failed, and draft Telegram channel posts."
+    }
+  }
+}

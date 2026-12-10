@@ -1,0 +1,6 @@
+{
+  "name": "Sindbad",
+  "description": "Travel and tourism agency Telegram channel scheduler, Google Workspace media importer, and AI campaign studio.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

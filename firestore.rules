@@ -1,0 +1,250 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidTelegramSettings(data) {
+      return data.keys().hasAll([
+          'userId',
+          'botToken',
+          'channelId',
+          'botUsername',
+          'channelTitle',
+          'lastTestedAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'botToken',
+          'channelId',
+          'botUsername',
+          'channelTitle',
+          'lastTestedAt',
+          'updatedAt'
+        ])
+        && data.userId == request.auth.uid
+        && isValidId(data.userId)
+        && data.botToken is string && data.botToken.size() <= 200
+        && data.channelId is string && data.channelId.size() <= 120
+        && data.botUsername is string && data.botUsername.size() <= 100
+        && data.channelTitle is string && data.channelTitle.size() <= 160
+        && data.lastTestedAt is string && data.lastTestedAt.size() <= 64
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAgencyProfile(data) {
+      return data.keys().hasAll([
+          'userId',
+          'agencyName',
+          'description',
+          'services',
+          'targetAudience',
+          'tone',
+          'whatsapp',
+          'telegramHandle',
+          'instagramHandle',
+          'tiktokHandle',
+          'bookingUrl',
+          'appendFooter',
+          'defaultLanguage',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'agencyName',
+          'description',
+          'services',
+          'targetAudience',
+          'tone',
+          'whatsapp',
+          'telegramHandle',
+          'instagramHandle',
+          'tiktokHandle',
+          'bookingUrl',
+          'appendFooter',
+          'defaultLanguage',
+          'updatedAt'
+        ])
+        && data.userId == request.auth.uid
+        && isValidId(data.userId)
+        && data.agencyName is string && data.agencyName.size() >= 1 && data.agencyName.size() <= 120
+        && data.description is string && data.description.size() <= 2000
+        && data.services is list && data.services.size() <= 15
+        && (data.services.size() == 0 || (data.services[0] is string && data.services[0].size() <= 80))
+        && data.targetAudience is string && data.targetAudience.size() <= 600
+        && data.tone is string && data.tone.size() <= 120
+        && data.whatsapp is string && data.whatsapp.size() <= 120
+        && data.telegramHandle is string && data.telegramHandle.size() <= 120
+        && data.instagramHandle is string && data.instagramHandle.size() <= 120
+        && data.tiktokHandle is string && data.tiktokHandle.size() <= 120
+        && data.bookingUrl is string && data.bookingUrl.size() <= 300
+        && data.appendFooter is bool
+        && data.defaultLanguage is string && data.defaultLanguage in ['en', 'tr', 'ar', 'ru']
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChannelPost(data) {
+      return data.keys().hasAll([
+          'userId',
+          'caption',
+          'mediaSource',
+          'mediaType',
+          'mediaName',
+          'mediaUrl',
+          'driveFileId',
+          'status',
+          'scheduledFor',
+          'sentAt',
+          'telegramMessageId',
+          'errorMessage',
+          'campaignTag',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'caption',
+          'mediaSource',
+          'mediaType',
+          'mediaName',
+          'mediaUrl',
+          'driveFileId',
+          'status',
+          'scheduledFor',
+          'sentAt',
+          'telegramMessageId',
+          'errorMessage',
+          'campaignTag',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.userId == request.auth.uid
+        && isValidId(data.userId)
+        && data.caption is string && data.caption.size() <= 4096
+        && data.mediaSource is string && data.mediaSource in ['none', 'local', 'drive', 'showcase']
+        && data.mediaType is string && data.mediaType in ['none', 'photo', 'video']
+        && data.mediaName is string && data.mediaName.size() <= 260
+        && data.mediaUrl is string && data.mediaUrl.size() <= 1500
+        && data.driveFileId is string && data.driveFileId.size() <= 200
+        && data.status is string && data.status in ['draft', 'scheduled', 'sent', 'failed']
+        && data.scheduledFor is string && data.scheduledFor.size() <= 64
+        && data.sentAt is string && data.sentAt.size() <= 64
+        && data.telegramMessageId is string && data.telegramMessageId.size() <= 64
+        && data.errorMessage is string && data.errorMessage.size() <= 500
+        && data.campaignTag is string && data.campaignTag.size() <= 80
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId}/settings/telegram {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId) && isOwner(userId)
+        && isValidTelegramSettings(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isOwner(userId)
+        && isValidTelegramSettings(incoming())
+        && incoming().userId == existing().userId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'botToken',
+          'channelId',
+          'botUsername',
+          'channelTitle',
+          'lastTestedAt',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isOwner(userId);
+    }
+
+    match /users/{userId}/settings/agency {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId) && isOwner(userId)
+        && isValidAgencyProfile(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isOwner(userId)
+        && isValidAgencyProfile(incoming())
+        && incoming().userId == existing().userId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'agencyName',
+          'description',
+          'services',
+          'targetAudience',
+          'tone',
+          'whatsapp',
+          'telegramHandle',
+          'instagramHandle',
+          'tiktokHandle',
+          'bookingUrl',
+          'appendFooter',
+          'defaultLanguage',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isOwner(userId);
+    }
+
+    match /users/{userId}/posts/{postId} {
+      allow get: if isValidId(userId) && isValidId(postId) && isOwner(userId);
+      allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+      allow create: if isValidId(userId) && isValidId(postId) && isOwner(userId)
+        && isValidChannelPost(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isValidId(postId) && isOwner(userId)
+        && isValidChannelPost(incoming())
+        && existing().status != 'sent'
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (incoming().diff(existing()).affectedKeys().hasOnly([
+            'caption',
+            'mediaSource',
+            'mediaType',
+            'mediaName',
+            'mediaUrl',
+            'driveFileId',
+            'scheduledFor',
+            'status',
+            'campaignTag',
+            'errorMessage',
+            'updatedAt'
+          ]) && incoming().status in ['draft', 'scheduled'])
+          ||
+          (incoming().diff(existing()).affectedKeys().hasOnly([
+            'status',
+            'sentAt',
+            'telegramMessageId',
+            'errorMessage',
+            'updatedAt'
+          ]) && incoming().status in ['sent', 'failed'])
+        );
+      allow delete: if isValidId(userId) && isValidId(postId) && isOwner(userId);
+    }
+  }
+}
