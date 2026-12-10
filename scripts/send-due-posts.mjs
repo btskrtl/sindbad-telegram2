@@ -1,13 +1,3 @@
-// Zamanı gelmiş (status == "scheduled") gönderileri Firestore'dan okuyup Telegram'a gönderir.
-// GitHub Actions tarafından her 5 dakikada bir çalıştırılır (bkz. .github/workflows/scheduler.yml).
-//
-// Gerekli ortam değişkeni:
-//   FIREBASE_SERVICE_ACCOUNT  -> Firebase servis hesabı JSON'unun tamamı (GitHub Secret)
-// İsteğe bağlı:
-//   FIRESTORE_DATABASE_ID     -> varsayılan: aşağıdaki AI Studio veritabanı
-//   SCHEDULE_TZ_OFFSET        -> saat dilimi farkı, varsayılan "+03:00" (Türkiye)
-//   DELAY_SECONDS             -> zamanı geçen gönderiyi göndermeden önce beklenecek süre (varsayılan 120)
-//   MAX_OVERDUE_HOURS         -> bundan eski kaçırılmış gönderiler "failed" olur (varsayılan 72)
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -40,7 +30,7 @@ try {
 const app = initializeApp({ credential: cert(serviceAccount) });
 const db = getFirestore(app, DATABASE_ID);
 
-// "2026-12-10T15:30" gibi saat dilimsiz değerleri TZ_OFFSET ile yorumlar.
+
 function parseScheduledFor(value) {
   const v = String(value || '').trim();
   if (!v) return NaN;
@@ -98,7 +88,7 @@ async function markPost(ref, patch) {
 }
 
 async function processPost(ref, post, settings) {
-  // Güvenlik: göndermeden hemen önce durumu tekrar oku (başka bir süreç göndermiş olabilir).
+
   const fresh = await ref.get();
   if (!fresh.exists || fresh.data().status !== 'scheduled') {
     console.log(`  - ${ref.id}: durum değişmiş, atlandı.`);
@@ -128,8 +118,7 @@ async function processPost(ref, post, settings) {
         return;
       }
     } else {
-      // Yerel dosya (yalnızca tarayıcı belleğinde) ve Google Drive (kısa ömürlü erişim anahtarı)
-      // arka planda gönderilemez.
+
       await markPost(ref, {
         status: 'failed',
         errorMessage:
@@ -188,7 +177,7 @@ async function main() {
       const post = doc.data();
       const dueAt = parseScheduledFor(post.scheduledFor);
       if (Number.isNaN(dueAt)) continue;
-      // Tarayıcı açıksa uygulama kendisi gönderir; çift gönderimi önlemek için kısa süre beklenir.
+
       if (dueAt + DELAY_MS > now) continue;
 
       processed++;

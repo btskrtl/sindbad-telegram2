@@ -2,10 +2,7 @@ name: Zamanlanmis Gonderiler
 
 on:
   schedule:
-    - cron: '*/5 * * * *'   # her 5 dakikada bir (GitHub'ın izin verdiği en sık aralık)
-  workflow_dispatch:          # Actions sekmesinden elle de çalıştırılabilir
 
-# Üst üste binen çalıştırmaları engeller (çift gönderimi önler)
 concurrency:
   group: scheduled-posts
   cancel-in-progress: false
@@ -26,7 +23,7 @@ jobs:
         with:
           node-version: 20
 
-      - name: firebase-admin kur (yalnizca scripts klasorune, projenin diger paketleri kurulmaz)
+
         working-directory: scripts
         run: |
           npm init -y > /dev/null

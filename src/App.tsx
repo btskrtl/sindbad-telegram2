@@ -80,7 +80,7 @@ export default function App() {
   const [campaignTag, setCampaignTag] = useState('');
 
   // Local File objects kept in memory for local uploads scheduled in current session
-  const localFilesRef = useRef<Map<string, File>>(new Map());
+  const localFilesRef = useRef>(new Map());
   const dispatchingRef = useRef<Set<string>>(new Set());
 
   const [isBusy, setIsBusy] = useState(false);
@@ -394,11 +394,6 @@ export default function App() {
         : media.previewUrl.startsWith('blob:')
         ? ''
         : media.previewUrl;
-
-    const scheduledIso =
-      targetStatus === 'scheduled' && scheduledFor
-        ? new Date(scheduledFor).toISOString()
-        : '';
 
     const postRecord: ChannelPost = {
       id: postId,
