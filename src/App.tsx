@@ -8,6 +8,7 @@ import { OfflineIndicator, PWAInstallButton } from './components/PWAControls';
 import { QueueView } from './components/QueueView';
 import { SettingsView } from './components/SettingsView';
 import { TRANSLATIONS } from './i18n/translations';
+import { publishToTelegram } from './lib/telegram';
 import {
   createChannelPost,
   deleteChannelPost,
@@ -79,7 +80,7 @@ export default function App() {
   const [campaignTag, setCampaignTag] = useState('');
 
   // Local File objects kept in memory for local uploads scheduled in current session
-  const localFilesRef = useRef<Map<string, File>>(new Map());
+  const localFilesRef = useRef>(new Map());
   const dispatchingRef = useRef<Set<string>>(new Set());
 
   const [isBusy, setIsBusy] = useState(false);
@@ -242,52 +243,18 @@ export default function App() {
         };
       }
 
-      const headers: Record<string, string> = {};
-      if (params.mediaSource === 'drive' && accessToken) {
-        headers.Authorization = `Bearer ${accessToken}`;
-      }
-
-      let response: Response;
-      if (params.mediaSource === 'local' && params.localFile) {
-        const form = new FormData();
-        form.append('botToken', telegram.botToken);
-        form.append('channelId', telegram.channelId);
-        form.append('caption', params.captionText);
-        form.append('mediaType', params.mediaType);
-        form.append('mediaSource', 'local');
-        form.append('mediaName', params.mediaName);
-        form.append('file', params.localFile);
-        response = await fetch('/api/telegram/publish', {
-          method: 'POST',
-          headers,
-          body: form,
-        });
-      } else {
-        response = await fetch('/api/telegram/publish', {
-          method: 'POST',
-          headers: {
-            ...headers,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            botToken: telegram.botToken,
-            channelId: telegram.channelId,
-            caption: params.captionText,
-            mediaType: params.mediaType,
-            mediaSource: params.mediaSource,
-            mediaName: params.mediaName,
-            driveFileId: params.driveFileId || '',
-            showcasePath: params.showcasePath || '',
-          }),
-        });
-      }
-
-      return (await response.json()) as {
-        ok: boolean;
-        messageId?: string;
-        sentAt?: string;
-        error?: string;
-      };
+      return publishToTelegram({
+        botToken: telegram.botToken,
+        channelId: telegram.channelId,
+        caption: params.captionText,
+        mediaSource: params.mediaSource,
+        mediaType: params.mediaType,
+        mediaName: params.mediaName,
+        showcasePath: params.showcasePath,
+        driveFileId: params.driveFileId,
+        localFile: params.localFile,
+        googleAccessToken: accessToken,
+      });
     },
     [telegram.botToken, telegram.channelId, accessToken]
   );
@@ -428,11 +395,6 @@ export default function App() {
         ? ''
         : media.previewUrl;
 
-    const scheduledIso =
-      targetStatus === 'scheduled' && scheduledFor
-        ? new Date(scheduledFor).toISOString()
-        : '';
-
     const postRecord: ChannelPost = {
       id: postId,
       userId: user?.uid || 'local',
@@ -469,32 +431,6 @@ export default function App() {
         } else {
           await createChannelPost(user.uid, postId, postRecord);
         }
-      }
-
-      if (targetStatus === 'scheduled' && telegram.botToken && telegram.channelId) {
-        void fetch('/api/scheduler/sync', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-          },
-          body: JSON.stringify({
-            job: {
-              postId,
-              userId: user?.uid || 'local',
-              botToken: telegram.botToken,
-              channelId: telegram.channelId,
-              caption: postRecord.caption,
-              mediaSource: postRecord.mediaSource,
-              mediaType: postRecord.mediaType,
-              mediaName: postRecord.mediaName,
-              mediaUrl: postRecord.mediaUrl,
-              driveFileId: postRecord.driveFileId,
-              scheduledFor: scheduledIso,
-              status: 'scheduled',
-            },
-          }),
-        }).catch(() => {});
       }
 
       setPosts((prev) => [postRecord, ...prev.filter((p) => p.id !== postId)]);
