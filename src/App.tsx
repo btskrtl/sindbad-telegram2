@@ -388,12 +388,13 @@ export default function App() {
       localFilesRef.current.set(postId, media.file);
     }
 
+    const safePreviewUrl = media.previewUrl || '';
     const safeUrl =
       media.source === 'showcase'
         ? media.showcasePath || ''
-        : media.previewUrl.startsWith('blob:')
+        : safePreviewUrl.startsWith('blob:')
         ? ''
-        : media.previewUrl;
+        : safePreviewUrl;
 
     const postRecord: ChannelPost = {
       id: postId,
@@ -507,6 +508,9 @@ export default function App() {
         } else {
           notify(errorMessage, 'error');
         }
+      } catch (err) {
+        const errMsg = err instanceof Error ? err.message : 'Telegram publish failed.';
+        notify(errMsg, 'error');
       } finally {
         dispatchingRef.current.delete(post.id);
         setIsBusy(false);
@@ -556,71 +560,83 @@ export default function App() {
   };
 
   const handleDuplicatePost = async (post: ChannelPost) => {
-    const newId = makeId();
-    const copy: ChannelPost = {
-      ...post,
-      id: newId,
-      status: 'draft',
-      scheduledFor: '',
-      sentAt: '',
-      telegramMessageId: '',
-      errorMessage: '',
-      createdAtIso: new Date().toISOString(),
-    };
-    if (user?.uid) {
-      await createChannelPost(user.uid, newId, copy);
-    }
-    setPosts((prev) => [copy, ...prev]);
-    notify('Post duplicated as draft.');
-  };
-
-  const handleDeletePost = async (postId: string) => {
-    if (user?.uid) {
-      await deleteChannelPost(user.uid, postId);
-    }
-    setPosts((prev) => prev.filter((p) => p.id !== postId));
-    notify('Post removed.');
-  };
-
-  const handleScheduleCampaignPosts = async (plans: CampaignDayPlan[], tag: string) => {
-    const baseDate = new Date();
-    const created: ChannelPost[] = [];
-    for (const plan of plans) {
-      const target = new Date(baseDate);
-      target.setDate(baseDate.getDate() + plan.dayNumber);
-      const [hStr, mStr] = (plan.bestTime || '10:00').split(':');
-      target.setHours(Number(hStr) || 10, Number(mStr) || 0, 0, 0);
-      const pad = (n: number) => String(n).padStart(2, '0');
-      const localDt = `${target.getFullYear()}-${pad(target.getMonth() + 1)}-${pad(
-        target.getDate()
-      )}T${pad(target.getHours())}:${pad(target.getMinutes())}`;
-
-      const postId = makeId();
-      const post: ChannelPost = {
-        id: postId,
-        userId: user?.uid || 'local',
-        caption: plan.caption,
-        mediaSource: 'none',
-        mediaType: 'none',
-        mediaName: '',
-        mediaUrl: '',
-        driveFileId: '',
-        status: 'scheduled',
-        scheduledFor: localDt,
+    try {
+      const newId = makeId();
+      const copy: ChannelPost = {
+        ...post,
+        id: newId,
+        status: 'draft',
+        scheduledFor: '',
         sentAt: '',
         telegramMessageId: '',
         errorMessage: '',
-        campaignTag: `${tag} · ${plan.theme}`.slice(0, 80),
         createdAtIso: new Date().toISOString(),
       };
       if (user?.uid) {
-        await createChannelPost(user.uid, postId, post);
+        await createChannelPost(user.uid, newId, copy);
       }
-      created.push(post);
+      setPosts((prev) => [copy, ...prev]);
+      notify('Post duplicated as draft.');
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Could not duplicate post.', 'error');
     }
-    setPosts((prev) => [...created, ...prev]);
-    notify(`Scheduled ${created.length} campaign posts.`);
-    setActiveTab('queue');
+  };
+
+  const handleDeletePost = async (postId: string) => {
+    try {
+      if (user?.uid) {
+        await deleteChannelPost(user.uid, postId);
+      }
+      setPosts((prev) => prev.filter((p) => p.id !== postId));
+      notify('Post removed.');
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Could not delete post.', 'error');
+    }
+  };
+
+  const handleScheduleCampaignPosts = async (plans: CampaignDayPlan[], tag: string) => {
+    try {
+      const baseDate = new Date();
+      const created: ChannelPost[] = [];
+      for (const plan of plans) {
+        const target = new Date(baseDate);
+        target.setDate(baseDate.getDate() + plan.dayNumber);
+        const [hStr, mStr] = (plan.bestTime || '10:00').split(':');
+        target.setHours(Number(hStr) || 10, Number(mStr) || 0, 0, 0);
+        const pad = (n: number) => String(n).padStart(2, '0');
+        const localDt = `${target.getFullYear()}-${pad(target.getMonth() + 1)}-${pad(
+          target.getDate()
+        )}T${pad(target.getHours())}:${pad(target.getMinutes())}`;
+
+        const postId = makeId();
+        const post: ChannelPost = {
+          id: postId,
+          userId: user?.uid || 'local',
+          caption: plan.caption,
+          mediaSource: 'none',
+          mediaType: 'none',
+          mediaName: '',
+          mediaUrl: '',
+          driveFileId: '',
+          status: 'scheduled',
+          scheduledFor: localDt,
+          sentAt: '',
+          telegramMessageId: '',
+          errorMessage: '',
+          campaignTag: `${tag} · ${plan.theme}`.slice(0, 80),
+          createdAtIso: new Date().toISOString(),
+        };
+        if (user?.uid) {
+          await createChannelPost(user.uid, postId, post);
+        }
+        created.push(post);
+      }
+      setPosts((prev) => [...created, ...prev]);
+      notify(`Scheduled ${created.length} campaign posts.`);
+      setActiveTab('queue');
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Could not schedule campaign posts.', 'error');
+    }
   };
 
   const navItems: Array<{ id: NavTab; label: string; icon: typeof PenSquare }> = [
