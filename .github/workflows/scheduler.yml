@@ -2,8 +2,6 @@ name: Zamanlanmis Gonderiler
 
 on:
   schedule:
-    - cron: '*/5 * * * *'
-  workflow_dispatch:
 
 concurrency:
   group: scheduled-posts
@@ -25,7 +23,7 @@ jobs:
         with:
           node-version: 20
 
-      - name: firebase-admin kur
+
         working-directory: scripts
         run: |
           npm init -y > /dev/null

@@ -11,6 +11,7 @@ import {
   Users,
 } from 'lucide-react';
 import type { TranslationSet } from '../i18n/translations';
+import { testTelegram } from '../lib/telegram';
 import { listGoogleContacts } from '../lib/workspace';
 import { testTelegram } from '../lib/telegram';
 import type { GoogleContactItem, TelegramSettings } from '../types';
@@ -79,7 +80,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       message: sendTestMessage ? 'Sending test post to Telegram...' : 'Verifying bot & channel...',
     });
     try {
-  const data = await testTelegram(draft.botToken, draft.channelId, sendTestMessage);
+
       if (!data.ok) {
         throw new Error(data.error || 'Telegram test failed.');
       }

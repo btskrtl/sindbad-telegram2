@@ -1,3 +1,4 @@
+
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -28,6 +29,7 @@ try {
 
 const app = initializeApp({ credential: cert(serviceAccount) });
 const db = getFirestore(app, DATABASE_ID);
+
 
 function parseScheduledFor(value) {
   const v = String(value || '').trim();
@@ -86,6 +88,7 @@ async function markPost(ref, patch) {
 }
 
 async function processPost(ref, post, settings) {
+
   const fresh = await ref.get();
   if (!fresh.exists || fresh.data().status !== 'scheduled') {
     console.log(`  - ${ref.id}: durum değişmiş, atlandı.`);
@@ -115,6 +118,7 @@ async function processPost(ref, post, settings) {
         return;
       }
     } else {
+
       await markPost(ref, {
         status: 'failed',
         errorMessage:
@@ -173,6 +177,7 @@ async function main() {
       const post = doc.data();
       const dueAt = parseScheduledFor(post.scheduledFor);
       if (Number.isNaN(dueAt)) continue;
+
       if (dueAt + DELAY_MS > now) continue;
 
       processed++;
