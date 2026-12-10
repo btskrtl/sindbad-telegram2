@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import type { TranslationSet } from '../i18n/translations';
 import { listGoogleContacts } from '../lib/workspace';
+import { testTelegram } from '../lib/telegram';
 import type { GoogleContactItem, TelegramSettings } from '../types';
 import { GoogleSignInButton } from './GoogleSignInButton';
 import { SendEmailConfirmModal } from './WorkspaceModals';
@@ -78,22 +79,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       message: sendTestMessage ? 'Sending test post to Telegram...' : 'Verifying bot & channel...',
     });
     try {
-      const res = await fetch('/api/telegram/test', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          botToken: draft.botToken,
-          channelId: draft.channelId,
-          sendTestMessage,
-        }),
-      });
-      const data = (await res.json()) as {
-        ok: boolean;
-        botUsername?: string;
-        channelTitle?: string;
-        testMessageId?: string;
-        error?: string;
-      };
+  const data = await testTelegram(draft.botToken, draft.channelId, sendTestMessage);
       if (!data.ok) {
         throw new Error(data.error || 'Telegram test failed.');
       }
