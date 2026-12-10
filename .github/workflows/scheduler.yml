@@ -1,0 +1,39 @@
+name: Zamanlanmis Gonderiler
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'   # her 5 dakikada bir (GitHub'ın izin verdiği en sık aralık)
+  workflow_dispatch:          # Actions sekmesinden elle de çalıştırılabilir
+
+# Üst üste binen çalıştırmaları engeller (çift gönderimi önler)
+concurrency:
+  group: scheduled-posts
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  send-due-posts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Depoyu indir
+        uses: actions/checkout@v4
+
+      - name: Node.js kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: firebase-admin kur (yalnizca scripts klasorune, projenin diger paketleri kurulmaz)
+        working-directory: scripts
+        run: |
+          npm init -y > /dev/null
+          npm install firebase-admin@12 --no-audit --no-fund
+
+      - name: Zamani gelen gonderileri Telegram'a gonder
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          SCHEDULE_TZ_OFFSET: '+03:00'
+        run: node scripts/send-due-posts.mjs
