@@ -17,7 +17,7 @@ const SHOWCASE_DIR = path.resolve(__dirname, 'src/assets/images');
 function getAiClient(): GoogleGenAI {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
-    throw new Error('GEMINI_API_KEY is not configured in Secrets.');
+    throw new Error('GEMINI_API_KEY is not configured in environment variables.');
   }
   return new GoogleGenAI({
     apiKey,
@@ -243,6 +243,90 @@ setInterval(() => {
   }
 }, 15_000);
 
+async function handleTelegramTest(req: Request, res: Response): Promise<void> {
+  try {
+    const body = (req.body || {}) as {
+      botToken?: string;
+      channelId?: string;
+      sendTestMessage?: boolean;
+      testMessageText?: string;
+    };
+    const botToken = body.botToken || (req.query.botToken as string | undefined);
+    const channelId = body.channelId || (req.query.channelId as string | undefined);
+    const sendTestMessage = body.sendTestMessage ?? true;
+    const testMessageText = body.testMessageText;
+
+    if (!isValidBotToken(botToken)) {
+      res.status(400).json({ ok: false, error: 'Invalid Telegram Bot Token format.' });
+      return;
+    }
+    if (!isValidChannelId(channelId)) {
+      res.status(400).json({
+        ok: false,
+        error: 'Invalid Channel / Chat ID. Use a numeric ID like -1001234567890 or @channelname.',
+      });
+      return;
+    }
+
+    const baseUrl = `https://api.telegram.org/bot${botToken.trim()}`;
+    const meRes = await fetch(`${baseUrl}/getMe`);
+    const meData = (await meRes.json()) as {
+      ok: boolean;
+      result?: { username?: string; first_name?: string };
+      description?: string;
+    };
+    if (!meData.ok) {
+      res.status(400).json({ ok: false, error: meData.description || 'Bot token rejected by Telegram.' });
+      return;
+    }
+
+    const chatRes = await fetch(`${baseUrl}/getChat?chat_id=${encodeURIComponent(channelId.trim())}`);
+    const chatData = (await chatRes.json()) as {
+      ok: boolean;
+      result?: { title?: string; username?: string; type?: string };
+      description?: string;
+    };
+    if (!chatData.ok) {
+      res.status(400).json({
+        ok: false,
+        error:
+          chatData.description ||
+          'Bot could not access this channel. Make sure the bot is added as an administrator.',
+      });
+      return;
+    }
+
+    let testMessageId = '';
+    if (sendTestMessage) {
+      const msgResult = await sendTelegramPost({
+        botToken: botToken.trim(),
+        channelId: channelId.trim(),
+        caption:
+          (testMessageText || '').trim() ||
+          'Sindbad baglanti testi basarili. Kanal gondermek icin hazir.',
+        mediaType: 'none',
+      });
+      if (!msgResult.ok) {
+        res.status(400).json({ ok: false, error: msgResult.error });
+        return;
+      }
+      testMessageId = msgResult.messageId || '';
+    }
+
+    res.json({
+      ok: true,
+      botUsername: meData.result?.username || meData.result?.first_name || 'Bot',
+      channelTitle: chatData.result?.title || chatData.result?.username || channelId.trim(),
+      testMessageId,
+    });
+  } catch (err) {
+    res.status(500).json({
+      ok: false,
+      error: err instanceof Error ? err.message : 'Telegram connection test failed.',
+    });
+  }
+}
+
 async function startServer() {
   const app = express();
   app.use(express.json({ limit: '10mb' }));
@@ -256,85 +340,9 @@ async function startServer() {
     res.json({ ok: true, service: 'sindbad' });
   });
 
-  app.post('/api/telegram/test', async (req: Request, res: Response) => {
-    try {
-      const { botToken, channelId, sendTestMessage, testMessageText } = req.body as {
-        botToken?: string;
-        channelId?: string;
-        sendTestMessage?: boolean;
-        testMessageText?: string;
-      };
-
-      if (!isValidBotToken(botToken)) {
-        res.status(400).json({ ok: false, error: 'Invalid Telegram Bot Token format.' });
-        return;
-      }
-      if (!isValidChannelId(channelId)) {
-        res.status(400).json({
-          ok: false,
-          error: 'Invalid Channel / Chat ID. Use a numeric ID like -1001234567890 or @channelname.',
-        });
-        return;
-      }
-
-      const baseUrl = `https://api.telegram.org/bot${botToken.trim()}`;
-      const meRes = await fetch(`${baseUrl}/getMe`);
-      const meData = (await meRes.json()) as {
-        ok: boolean;
-        result?: { username?: string; first_name?: string };
-        description?: string;
-      };
-      if (!meData.ok) {
-        res.status(400).json({ ok: false, error: meData.description || 'Bot token rejected by Telegram.' });
-        return;
-      }
-
-      const chatRes = await fetch(`${baseUrl}/getChat?chat_id=${encodeURIComponent(channelId.trim())}`);
-      const chatData = (await chatRes.json()) as {
-        ok: boolean;
-        result?: { title?: string; username?: string; type?: string };
-        description?: string;
-      };
-      if (!chatData.ok) {
-        res.status(400).json({
-          ok: false,
-          error:
-            chatData.description ||
-            'Bot could not access this channel. Make sure the bot is added as an administrator.',
-        });
-        return;
-      }
-
-      let testMessageId = '';
-      if (sendTestMessage) {
-        const msgResult = await sendTelegramPost({
-          botToken: botToken.trim(),
-          channelId: channelId.trim(),
-          caption:
-            (testMessageText || '').trim() ||
-            'Sindbad connection test succeeded. Your travel channel is ready for scheduled posts.',
-          mediaType: 'none',
-        });
-        if (!msgResult.ok) {
-          res.status(400).json({ ok: false, error: msgResult.error });
-          return;
-        }
-        testMessageId = msgResult.messageId || '';
-      }
-
-      res.json({
-        ok: true,
-        botUsername: meData.result?.username || meData.result?.first_name || 'Bot',
-        channelTitle: chatData.result?.title || chatData.result?.username || channelId.trim(),
-        testMessageId,
-      });
-    } catch (err) {
-      res.status(500).json({
-        ok: false,
-        error: err instanceof Error ? err.message : 'Telegram connection test failed.',
-      });
-    }
-  });
+  app.all('/test', handleTelegramTest);
+  app.all('/api/test', handleTelegramTest);
+  app.post('/api/telegram/test', handleTelegramTest);
 
   app.post('/api/telegram/publish', upload.single('file'), async (req: Request, res: Response) => {
     try {
@@ -349,8 +357,16 @@ async function startServer() {
         showcasePath?: string;
       };
 
-      const { botToken, channelId, caption = '', mediaType = 'none', mediaSource = 'none', driveFileId, mediaName, showcasePath } =
-        body;
+      const {
+        botToken,
+        channelId,
+        caption = '',
+        mediaType = 'none',
+        mediaSource = 'none',
+        driveFileId,
+        mediaName,
+        showcasePath,
+      } = body;
 
       if (!isValidBotToken(botToken)) {
         res.status(400).json({ ok: false, error: 'Missing or invalid Telegram Bot Token.' });
